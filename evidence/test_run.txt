@@ -1,0 +1,30 @@
+test_ai_incident_is_explicitly_labelled_and_saved (test_agent_contract.AgentInterfaceTests.test_ai_incident_is_explicitly_labelled_and_saved) ... ok
+test_live_coding_review_requires_api_credentials (test_agent_contract.AgentInterfaceTests.test_live_coding_review_requires_api_credentials) ... ok
+test_approval_is_not_automatic (test_dashboard.DashboardAndRemediationTests.test_approval_is_not_automatic) ... ok
+test_html_dashboard_exists (test_dashboard.DashboardAndRemediationTests.test_html_dashboard_exists) ... ok
+test_query_plan_transitions_from_scan_to_search (test_dashboard.DashboardAndRemediationTests.test_query_plan_transitions_from_scan_to_search) ... ok
+test_invalid_customer_rejected (test_http.RouteTests.test_invalid_customer_rejected) ... 127.0.0.1 - - [14/Dec/2026 18:45:56] "GET /orders?customer_id=hello HTTP/1.1" 400 -
+127.0.0.1 - - [14/Dec/2026 18:45:56] "GET /orders?customer_id=-1 HTTP/1.1" 400 -
+127.0.0.1 - - [14/Dec/2026 18:45:56] "GET /orders?customer_id=10000 HTTP/1.1" 400 -
+127.0.0.1 - - [14/Dec/2026 18:45:56] "GET /orders?customer_id=1%20OR%201=1 HTTP/1.1" 400 -
+ok
+test_metrics_after_valid_request (test_http.RouteTests.test_metrics_after_valid_request) ... 127.0.0.1 - - [14/Dec/2026 18:45:56] "GET /orders?customer_id=42 HTTP/1.1" 200 -
+127.0.0.1 - - [14/Dec/2026 18:45:56] "GET /metrics HTTP/1.1" 200 -
+ok
+test_missing_route (test_http.RouteTests.test_missing_route) ... 127.0.0.1 - - [14/Dec/2026 18:45:57] "GET /unknown HTTP/1.1" 404 -
+ok
+test_anomaly_detection (test_project.AppTests.test_anomaly_detection) ... ok
+test_database_and_lookup (test_project.AppTests.test_database_and_lookup) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 1.572s
+
+OK
+Planned SQL: CREATE INDEX IF NOT EXISTS idx_orders_customer_id ON orders(customer_id)
+Query plan BEFORE: [(2, 0, 0, 'SCAN orders')]
+Not approved; no changes made.
+Planned SQL: CREATE INDEX IF NOT EXISTS idx_orders_customer_id ON orders(customer_id)
+Query plan BEFORE: [(2, 0, 0, 'SCAN orders')]
+Query plan AFTER: [(3, 0, 0, 'SEARCH orders USING INDEX idx_orders_customer_id (customer_id=?)')]
+Index created; explicit approval saved in incident_report.json.
+Generate 20 fresh requests and run monitoring again to measure improvement.

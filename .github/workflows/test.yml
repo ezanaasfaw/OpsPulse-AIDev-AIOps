@@ -1,0 +1,23 @@
+name: Verify OpsPulse
+on:
+  push:
+  pull_request:
+jobs:
+  python-tests:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: '3.12'
+          - os: windows-latest
+            python: '3.12'
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+      - name: Run integration demonstration
+        run: python demo_run.py

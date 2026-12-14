@@ -1,0 +1,18 @@
+OpsPulse — targeted patch for your EXISTING AIDev_AIOps_Project
+
+1. STOP the running server (Ctrl+C in the terminal running python app.py).
+2. Navigate to your EXISTING AIDev_AIOps_Project folder in VS Code PowerShell.
+3. Do not delete data/ or evidence/.
+4. Execute from the project folder:
+   Expand-Archive -LiteralPath "$HOME\Downloads\OpsPulse_Code_Review_Fixes.zip" -DestinationPath . -Force
+5. Verify 19 tests pass:
+   python -m unittest discover -s tests -v
+6. Confirm existing index and monitoring still work:
+   python monitor.py plan
+   python app.py (in server terminal)
+   python monitor.py check (in a second terminal)
+
+WARNING: The ZIP replaces only selected Python/source files, README, Dockerfile, and configuration docs.
+It leaves your live database and Copilot evidence files untouched.
+
+The user may have downloaded the ZIP into a different directory; adjust the path if needed.

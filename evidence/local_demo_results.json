@@ -1,0 +1,132 @@
+{
+  "timestamp_utc": "2026-12-14T19:01:38.086027+00:00",
+  "environment": {
+    "python": "3.14.7",
+    "sqlite": "3.50.4",
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "test_kind": "automated, isolated local integration run; no live LLM used",
+  "requests_each": 20,
+  "before": {
+    "benchmark": {
+      "n": 20,
+      "mean_ms": 72.263,
+      "p95_ms": 123.368,
+      "min_ms": 54.848,
+      "max_ms": 142.933,
+      "raw_ms": [
+        142.933,
+        120.819,
+        123.368,
+        114.269,
+        58.938,
+        61.613,
+        57.206,
+        57.42,
+        56.136,
+        56.338,
+        60.165,
+        59.986,
+        59.692,
+        54.848,
+        64.624,
+        65.014,
+        56.864,
+        55.498,
+        60.275,
+        59.247
+      ]
+    },
+    "query_plan": [
+      [
+        2,
+        0,
+        216,
+        "SCAN orders"
+      ]
+    ],
+    "metrics": {
+      "samples": 20,
+      "mean_ms": 72.263,
+      "p95_ms": 123.368,
+      "threshold_ms": 25
+    },
+    "incident": {
+      "recorded_at": "2026-12-14T19:01:37.714336+00:00",
+      "metrics": {
+        "samples": 20,
+        "mean_ms": 72.263,
+        "p95_ms": 123.368,
+        "threshold_ms": 25
+      },
+      "status": "ANOMALY",
+      "evidence": "p95=123.368 ms; threshold=25 ms; samples=20",
+      "suspected_cause": "Missing index on orders.customer_id (hypothesis; verify query plan).",
+      "suggested_fix": "CREATE INDEX IF NOT EXISTS idx_orders_customer_id ON orders(customer_id)",
+      "approval_required": true,
+      "analysis_mode": "rule-based (not an AI model)"
+    }
+  },
+  "after": {
+    "benchmark": {
+      "n": 20,
+      "mean_ms": 2.391,
+      "p95_ms": 3.603,
+      "min_ms": 1.437,
+      "max_ms": 4.018,
+      "raw_ms": [
+        1.437,
+        1.926,
+        1.471,
+        2.432,
+        1.523,
+        1.928,
+        2.698,
+        3.497,
+        2.302,
+        1.912,
+        1.857,
+        1.902,
+        2.319,
+        2.275,
+        1.765,
+        2.595,
+        4.018,
+        3.603,
+        2.898,
+        3.464
+      ]
+    },
+    "query_plan": [
+      [
+        3,
+        0,
+        61,
+        "SEARCH orders USING INDEX idx_orders_customer_id (customer_id=?)"
+      ]
+    ],
+    "metrics": {
+      "samples": 20,
+      "mean_ms": 2.391,
+      "p95_ms": 3.603,
+      "threshold_ms": 25
+    },
+    "incident": {
+      "recorded_at": "2026-12-14T19:01:38.085413+00:00",
+      "metrics": {
+        "samples": 20,
+        "mean_ms": 2.391,
+        "p95_ms": 3.603,
+        "threshold_ms": 25
+      },
+      "status": "NORMAL",
+      "evidence": "p95=3.603 ms; threshold=25 ms; samples=20",
+      "suspected_cause": "No alert threshold exceeded.",
+      "suggested_fix": null,
+      "approval_required": true,
+      "analysis_mode": "rule-based (not an AI model)"
+    }
+  },
+  "mean_speedup": 30.22,
+  "mean_reduction_percent": 96.69
+}
