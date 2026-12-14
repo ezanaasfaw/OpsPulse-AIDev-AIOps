@@ -4,14 +4,14 @@
 **AIDev–AIOps Project | University of St. Thomas**  
 **Prepared by:** Ezana Asfaw  
 **Date:** December 14, 2026  
-**Repository:** Insert the actual GitHub URL after publishing the supplied source code (not yet published by the project package).  
-**Deployment:** Local Python HTTP service with optional Docker Compose. Public AWS deployment is not claimed.
+**Repository:** https://github.com/ezanaasfaw/OpsPulse-AIDev-AIOps (public; main branch pushed December 14, 2026, as confirmed by the operator).  
+**Deployment:** Local Python HTTP service verified on the operator's Windows computer; optional Docker Compose not independently verified. No public AWS deployment claimed.
 
 ## Abstract
 
 This project develops an end-to-end reliability workflow linking AI-assisted software development with software operations. A Python HTTP web service presents a customer-order lookup interface backed by a SQLite database containing 100,000 synthetic orders. The development stage includes code review, Windows SQLite connection lifecycle fixes, input validation, tests, and a separately configurable AI code-review agent. During operation, a purposely unindexed `customer_id` query produces elevated lookup latency. The application records timings, exposes a dashboard, and a monitor raises an anomaly when at least five requests are available and their rolling 95th-percentile latency exceeds 25 ms. The AIOps component can submit live evidence to an OpenAI model for a diagnostic explanation when authenticated credentials are supplied. Crucially, database changes require an explicit human confirmation.
 
-The reference integration run on December 14, 2026 produced an initial query plan of `SCAN orders` and a mean query time of **49.250 ms** across 20 requests. After a test-only index change, the plan shifted to `SEARCH orders USING INDEX idx_orders_customer_id` and the average was **0.406 ms**, a **121.31x** improvement and **99.18%** reduction. The alert transitioned from ANOMALY to NORMAL. This is a measured local integration result; the recorded run used deterministic monitoring, **not an authenticated live LLM API call**. The distinction is maintained throughout the report.
+The earlier isolated Linux reference integration run on December 14, 2026 produced an initial query plan of `SCAN orders` and a mean query time of **49.250 ms** across 20 requests. After a test-only index change, the plan shifted to `SEARCH orders USING INDEX idx_orders_customer_id` and the average was **0.406 ms**, a **121.31x** improvement and **99.18%** reduction. The alert transitioned from ANOMALY to NORMAL. In a separate Windows live demonstration, 20 requests yielded 99.318 ms mean and 128.879 ms p95 before the index, versus 3.339 ms mean and 5.353 ms p95 afterward (29.74x mean speedup). These are distinct measured experiments. The alert is rule-based; the user also completed separate, manual VS Code Copilot investigation and code review, with evidence in the repository. An authenticated OpenAI Responses API request was attempted but failed with a 429 no-credits response; no successful in-process LLM API call is claimed.
 
 ## 1. Project motivation and problem definition
 
@@ -54,11 +54,11 @@ Browser dashboard <-> Python HTTP application <-> SQLite orders database
 
 ## 3. AIDev stage: coding assistance and design decisions
 
-A conversational AI assistant was used during the project preparation and testing. An earlier Windows execution produced `PermissionError: [WinError 32]` while removing a temporary SQLite file. Code changes explicitly close SQLite connections in `finally` blocks or `contextlib.closing`, preventing resource handles from lingering during tests. This incident arose during development, not as the runtime AIOps use case. The final source also validates `customer_id` as an integer from 0 to 9999, uses a SQL parameter rather than string interpolation, and includes tests for malformed inputs, metrics, the dashboard file, index behavior, and refusal of a non-approved change.
+A conversational AI assistant was used during the project preparation and testing. An earlier Windows execution produced `PermissionError: [WinError 32]` while removing a temporary SQLite file. Code changes explicitly close SQLite connections in `finally` blocks or `contextlib.closing`, preventing resource handles from lingering during tests. This incident arose during development, not as the runtime AIOps use case. The corrected source validates exactly one ASCII-decimal `customer_id` in the range 0 to 9999, uses parameterized SQL, and includes tests for malformed inputs, metrics, dashboard routes, index behavior, the approval gate, and defects identified by Copilot. The application now binds to 127.0.0.1 by default and handles metrics more defensively.
 
 `agent_review.py` implements an independent development-stage model-review command. It sends the actual application and test source files to a configured OpenAI model, requesting prioritized findings about validation, Windows connection cleanup, correctness, concurrency, and testing. The agent is **advisory only**: it does not patch source or bypass human review. The exact agent instruction is retained in source and is included with a second VS Code Copilot prompt set in `docs/AI_CODING_PROMPTS.md`.
 
-**Provenance boundary.** The project was authored with ChatGPT assistance, but the reference run did not authenticate the separately integrated `agent_review.py` call. Therefore, the existence of executable code for that integration is not reported as a completed external-model review. Actual output, model selection, and operator acceptance can be recorded in `evidence/live_ai_code_review.json` when run by the repository owner.
+**Provenance boundary.** ChatGPT assisted with implementation, while VS Code Copilot actually reviewed the operator's project in two manual sessions. Copilot saved `evidence/copilot_investigation.md` and `evidence/copilot_code_review.md`. Its underlying model identifier was not exposed by the runtime. The independent `agent_review.py` OpenAI API interface remains an implemented but unverified external-model integration; its successful invocation is not claimed.
 
 ## 4. AIOps stage: runtime incident scenario
 
@@ -66,9 +66,24 @@ The runtime sequence begins by launching the web application without an index on
 
 The approved repair is a single index. Creating the index changes SQLite's query strategy to a more targeted lookup without changing the application's SQL statement. In the normal live path, entering `APPROVE` is required before execution. The operator then reruns 20 requests so the rolling metrics window contains only after-state samples, and confirms that the new p95 no longer triggers the threshold.
 
-The real model analysis path is implemented as an optional OpenAI Responses API call. It receives the telemetry, SQL schema, query and environmental context. No unsupported claim is made that the model applied the change or that an API request was executed during the saved reference benchmark. This separates automated performance measurement, deterministic incident triggers, model-generated suggestions, and human-approved change control.
+The optional automated model analysis path is implemented as an OpenAI Responses API call, but an attempted authenticated call in the Windows environment was rejected due to insufficient API credits (HTTP 429). Instead, the operator used VS Code Copilot to inspect `app.py`, `monitor.py`, the current incident report, the query plan and captured metrics. Copilot produced an advisory investigation and review, and did not autonomously change the running database. This distinction separates deterministic alert detection, an out-of-band AI-assisted investigation, human change control, and measured recovery. The report does not imply that Copilot was triggered by the running service.
 
 ## 5. Results and quantitative evaluation
+
+### 5.1 Operator's Windows demonstration (primary classroom evidence)
+
+| Measure | Before index | After index |
+|---|---:|---:|
+| Number of lookup samples | 20 | 20 |
+| Mean latency (ms) | 99.318 | 3.339 |
+| P95 latency (ms) | 128.879 | 5.353 |
+| Alert threshold (ms) | 25 | 25 |
+| Monitor state | ANOMALY | NORMAL |
+| Query plan | SCAN orders | SEARCH USING INDEX |
+
+The Windows mean latency improved by **29.74x**, equivalent to a **96.64% reduction**. The operator observed these values directly in the running service and `monitor.py check` output on December 14, 2026. The repaired database has `idx_orders_customer_id`, confirmed by `monitor.py plan`. The review did not establish the identity of the person/process that first added the index, so this report does not attribute the schema change beyond the observed final state. The application itself requires typed approval for the live remediation command.
+
+### 5.2 Earlier isolated Linux reference benchmark
 
 | Measure | Before index | After index |
 |---|---:|---:|
@@ -80,15 +95,15 @@ The real model analysis path is implemented as an optional OpenAI Responses API 
 | Monitor state | ANOMALY | NORMAL |
 | Query plan | SCAN orders | SEARCH USING INDEX |
 
-**Observed speedup:** 121.31x (mean before / mean after). **Observed latency reduction:** 99.18%. The reduction is specific to the recorded environment, dataset, repeated workload, and sampling method. It should not be generalized to production or cloud systems.
+**Reference-only speedup:** 121.31x (mean before / mean after). **Reference latency reduction:** 99.18%. The reduction is specific to the recorded environment, dataset, repeated workload, and sampling method. It should not be generalized to production or cloud systems.
 
-**Execution environment:** Linux-6.18.64-x86_64-with-glibc2.41; Python 3.13.5; SQLite 3.46.1; UTC timestamp 2026-12-14T18:42:48.834720+00:00. The complete individual values, query plans, threshold evidence and recorded status are available in `evidence/local_demo_results.json`. Tests passed locally: **10 of 10** (Python `unittest`). GitHub CI is configured for Windows/Linux but no remote GitHub Actions execution is claimed prior to repository publication.
+**Execution environment:** Linux-6.18.64-x86_64-with-glibc2.41; Python 3.13.5; SQLite 3.46.1; UTC timestamp 2026-12-14T18:42:48.834720+00:00. The complete Linux reference individual values, query plans, and recorded status are available in `evidence/local_demo_results.json`. The operator reported **19 of 19 automated tests passed on Windows** after applying Copilot-driven fixes. GitHub Actions is configured for Windows and Linux, but the remote workflow outcome was not verified for this report.
 
 ## 6. Deployment, testing and operations
 
 The default deployment is a local Python service bound to port 8000 and viewed through the browser. A Dockerfile and Docker Compose configuration are provided as an alternate host-isolated deployment with `./data` mounted as persistent local storage. The Docker port is exposed only to `127.0.0.1`. The monitored service, dashboard and evidence are implemented; **Docker execution and AWS/public-cloud hosting have not been verified in this report's reference experiment**.
 
-The test suite covers healthy and malformed requests, metrics generation, missing routes, database seeding, incident status, the existence of the dashboard, index query-plan transition, and refusal/acceptance of a schema change. SQLite connections are explicitly closed to address Windows filesystem semantics. The reproducible `demo_run.py` integration check exercises the before/after lifecycle through a running HTTP server rather than only calling functions directly.
+The 19-test suite covers healthy and malformed requests, metrics generation, missing routes, database seeding, incident status, dashboard delivery, index query-plan transition, approval refusal/acceptance, and the post-review regressions. SQLite connections are explicitly closed to address Windows filesystem semantics. The reproducible `demo_run.py` integration check exercises the before/after lifecycle through a running HTTP server rather than only calling functions directly.
 
 ## 7. AWS Well-Architected design rationale
 
@@ -101,17 +116,29 @@ The implementation deliberately does not extend to AWS RDS, read replicas, load 
 - **Artificial workload:** twelve repeated queries per request exaggerate the timing contrast; production traffic patterns would require a representative load profile.
 - **Small local environment:** one server and one SQLite database cannot demonstrate distributed tracing, auto scaling, high availability, or real incident routing.
 - **Fixed threshold:** a p95 limit of 25 ms is effective for the controlled scenario but would need calibration or learned baselines in production.
-- **Agent connectivity:** an OpenAI API key, supported model and SDK are required for an authenticated live AI analysis. No external-model response is included in the reference integration evidence.
+- **Agent connectivity:** The OpenAI in-process model call was attempted but rejected because the account had no API credits; Copilot was used separately for a manual AI-assisted investigation and code review. The running monitoring system itself is still rule-based.
 - **LLM reliability:** suggested causes may be mistaken. Operator verification through query plans and tests is essential.
 - **Governance:** the `APPROVE` prompt provides a safe educational gate but is not enterprise RBAC or an auditable change-control system.
 - **Data protection:** only synthetic data is used. API keys are read from environment variables and intentionally excluded from the repository.
-- **Platform verification:** test evidence was generated on Linux; the owner's Windows/Python 3.14 execution must be rerun locally.
+- **Platform verification:** The original reference benchmark ran on Linux. The owner later ran the corrected project and confirmed all 19 tests passed on Windows with Python 3.14. Remote CI results and Docker execution remain unverified.
 
 The next engineering steps would be richer telemetry, automatic baseline learning, persistent incident audit storage, staged rollouts, a true multi-service architecture, and a managed database deployment if the scope were expanded.
 
 ## 9. Conclusion
 
-The implemented OpsPulse prototype supports a defensible operational story: a healthy-looking application develops slow response times, monitoring detects the deviation, a query plan supports a database-index hypothesis, a human reviews the repair, and a new workload verifies recovery. The reference integration data shows an improvement from 49.250 to 0.406 ms mean latency and an alert transition from ANOMALY to NORMAL. The packaged source also implements separate AI-review and AI-incident interfaces, but actual authenticated model invocations must be completed and documented by the account owner before describing them as successfully demonstrated in class. This approach makes the strengths and unfinished account-dependent parts of the project explicit.
+The implemented OpsPulse prototype supports a defensible operational story: a healthy-looking application develops slow response times, monitoring detects the deviation, a query plan supports a database-index hypothesis, a human reviews the repair, and a new workload verifies recovery. The operator's Windows demonstration showed an improvement from 99.318 to 3.339 ms mean latency (29.74x) and an alert transition from ANOMALY to NORMAL; the earlier Linux benchmark is retained separately for reproducibility. Both a Copilot operational investigation and a distinct development-time Copilot code review were completed. The source implements independent API-based AI-review and incident interfaces, but their live OpenAI invocation did not succeed because the account had no credits. The delivered workflow is therefore a working local monitoring/remediation demonstrator with manual AI-assisted review, not a fully autonomous integrated LLM operations service. This approach makes the strengths and unfinished account-dependent parts of the project explicit.
+
+## 10. Copilot-assisted investigation and post-review remediation
+
+**Operational investigation.** After 20 Windows requests, `monitor.py check` reported mean 99.318 ms, P95 128.879 ms, and `ANOMALY` against a 25 ms threshold. The operator submitted this evidence and the actual application source to VS Code Copilot in a read-only analysis prompt. The investigation recommended checking SQLite's query plan and adding an index on `orders(customer_id)` subject to human approval. The operator saved its result in `evidence/copilot_investigation.md`. Copilot was used interactively, rather than being invoked automatically from the application's monitoring command.
+
+**Development-time code review.** In a separate Copilot session, the agent inspected the application, monitor, dashboard and test code; its report is preserved in `evidence/copilot_code_review.md`. It reproduced an uncaught malformed-ID HTTP error, found nearest-rank P95 indexing errors for small windows, and flagged unnecessary network exposure, duplicate query parameters, unsafe HTML injection of incident text, unguarded metrics parsing, approval-audit risks and other reliability concerns. Copilot reported that no source or database changes were applied during its review and that the exact underlying model identifier was unavailable.
+
+**Human-reviewed implementation fixes.** A separate patch incorporated strict ASCII input validation, correct nearest-rank P95, defensive metrics reads, synchronized metric writes, loopback-only default binding, `textContent` for incident text, explicit response headers, read-only plan inspection, and an append-only approval-audit intent/outcome workflow. Nine regression tests were added. The operator subsequently reported **19 passing automated tests** on Windows. The preserved original Copilot review remains valid as a finding record; the changes are documented in `docs/CODE_REVIEW_REMEDIATION.md`.
+
+**Model, skills, MCP, and knowledge base.** The Copilot SDK in VS Code did not expose the underlying model name. The local operational project uses no external MCP server or custom agent skill. The evidence inputs were repository code, the JSON incident report, telemetry and SQLite query plans; no separate vector database or external knowledge base is used. The runtime's configurable OpenAI model is an optional interface, not a verified live model call.
+
+**GitHub publication.** The operator published the `main` branch to https://github.com/ezanaasfaw/OpsPulse-AIDev-AIOps on December 14, 2026, with Python source, tests, dashboard, reports and evidence files. This publication is distinct from cloud hosting: the app itself was demonstrated as a local Windows web service.
 
 ## References
 
@@ -122,6 +149,9 @@ The implemented OpsPulse prototype supports a defensible operational story: a he
 5. Python Software Foundation, *sqlite3 — DB-API 2.0 interface for SQLite databases*, https://docs.python.org/3/library/sqlite3.html (accessed December 14, 2026).
 6. Docker, *docker compose up*, https://docs.docker.com/reference/cli/docker/compose/up/ (accessed December 14, 2026).
 7. OpenAI, *Responses API*, https://platform.openai.com/docs/api-reference/responses (accessed December 14, 2026).
+8. Ezana Asfaw, *OpsPulse-AIDev-AIOps* source repository, https://github.com/ezanaasfaw/OpsPulse-AIDev-AIOps (published December 14, 2026).
+9. VS Code Copilot code review, *OpsPulse Code Review*, December 14, 2026, `evidence/copilot_code_review.md` in the repository.
+10. VS Code Copilot operational analysis, `evidence/copilot_investigation.md` in the repository, December 14, 2026.
 
 ## Appendix A. Commands for reproducibility
 
@@ -138,11 +168,3 @@ python monitor.py approve     # operator must type APPROVE
 python load_test.py --requests 20
 python monitor.py check
 ```
-
-## Appendix B. Agent, model, skill, MCP and knowledge-base inventory
-
-- Developer assistant used for preparation: ChatGPT, GPT-6, conversational code assistance; verified source and tests, no separate external API log claimed.
-- AIDev model-capable component: `agent_review.py` using an OpenAI Responses API `OPENAI_MODEL` environment variable, example `gpt-4.1-mini`; not invoked in the packaged reference run.
-- AIOps model-capable component: `monitor.py check --ai`, same configuration; not invoked in the packaged reference run.
-- Human approval: typed confirmation `APPROVE` for operational schema changes; unit-tested both rejection and acceptance cases.
-- MCP servers: none in runtime; agent skills: none in runtime; external knowledge base: none. Grounding material is the source code, application telemetry, SQLite schema and query plans.
